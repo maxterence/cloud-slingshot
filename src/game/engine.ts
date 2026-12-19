@@ -51,7 +51,7 @@ export class CloudSlingshotEngine {
   private bestScore = 0;
   private bestCloud = 0;
   private isNewBest = false;
-  private hearts = SCORING.maxHearts;
+  private hearts: number = SCORING.maxHearts;
   private perfectStreak = 0;
   private runStars = 0;
   private totalStars = 0;
