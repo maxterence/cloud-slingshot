@@ -50,7 +50,7 @@ body,
 
 .game-stage {
   position: relative;
-  width: min(100%, 420px, calc(100% * 0.6));
+  width: min(100%, 420px, 60dvh);
   height: auto;
   max-height: 100%;
   aspect-ratio: 360 / 600;
