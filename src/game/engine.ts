@@ -75,6 +75,8 @@ export class CloudSlingshotEngine {
   private heroVy = 0;
   private squashX = 1;
   private squashY = 1;
+  private squashVx = 0;
+  private squashVy = 0;
   private heroAngle = 0;
   private heroMood: HeroMood = 'idle';
   private happyTimerSec = 0;
@@ -129,6 +131,8 @@ export class CloudSlingshotEngine {
       settlingToRest: false,
       settleTimerSec: 0,
       settleStartY: VIEWPORT.anchorY,
+      bounceY: 0,
+      bounceVy: 0,
     };
 
     this.phase = 'aiming';
@@ -186,9 +190,11 @@ export class CloudSlingshotEngine {
     if (clamped.canLaunch) {
       this.heroMood = 'charging';
       const power = clamped.dist / PHYSICS.maxPull;
-      this.squashX = 1 + power * 0.24;
-      this.squashY = 1 - power * 0.22;
-      this.heroAngle = Math.atan2(clamped.y, clamped.x) * 0.14;
+      this.squashX = 1 + power * 0.34;
+      this.squashY = 1 - power * 0.3;
+      this.squashVx = 0;
+      this.squashVy = 0;
+      this.heroAngle = Math.atan2(clamped.y, clamped.x) * 0.16;
 
       const bucket = Math.floor(power * 4);
       if (bucket > this.lastTickPullBucket && bucket <= 3) {
@@ -199,6 +205,8 @@ export class CloudSlingshotEngine {
       this.heroMood = 'idle';
       this.squashX = 1;
       this.squashY = 1;
+      this.squashVx = 0;
+      this.squashVy = 0;
       this.heroAngle = 0;
     }
   }
@@ -209,6 +217,8 @@ export class CloudSlingshotEngine {
     this.canLaunchPull = false;
     if (this.phase === 'aiming') {
       this.heroMood = 'idle';
+      this.squashVx = 0;
+      this.squashVy = 0;
       this.squashX = 1;
       this.squashY = 1;
       this.heroAngle = 0;
@@ -229,6 +239,8 @@ export class CloudSlingshotEngine {
 
     if (!canLaunch) {
       this.heroMood = 'idle';
+      this.squashVx = 0;
+      this.squashVy = 0;
       this.squashX = 1;
       this.squashY = 1;
       this.heroAngle = 0;
@@ -240,8 +252,8 @@ export class CloudSlingshotEngine {
     this.heroVy = vel.y;
     this.phase = 'flying';
     this.heroMood = 'flying';
-    this.squashX = 0.84;
-    this.squashY = 1.22;
+    this.triggerDuang(0.72, 1.34, 2.2, -2.6);
+    this.stage.currentCloud.bounceVy = 75;
     this.hasLaunchedOnce = true;
     this.trailTimerSec = 0;
     this.accumulatorSec = 0;
@@ -273,11 +285,23 @@ export class CloudSlingshotEngine {
       }
     }
 
-    // Relax squash/stretch back toward (1, 1) when not actively charging
+    // Underdamped jelly spring for hero squash & stretch when not actively charging
     if (!this.isAiming) {
-      const k = Math.min(1, safeDtSec * 12);
-      this.squashX += (1 - this.squashX) * k;
-      this.squashY += (1 - this.squashY) * k;
+      const stiffness = 280;
+      const damping = 10.5;
+      const ax = (1 - this.squashX) * stiffness - this.squashVx * damping;
+      const ay = (1 - this.squashY) * stiffness - this.squashVy * damping;
+      this.squashVx += ax * safeDtSec;
+      this.squashVy += ay * safeDtSec;
+      this.squashX = Math.max(0.58, Math.min(1.55, this.squashX + this.squashVx * safeDtSec));
+      this.squashY = Math.max(0.58, Math.min(1.55, this.squashY + this.squashVy * safeDtSec));
+    }
+
+    // Underdamped bouncy spring for cloud cushion dip & rebound
+    this.updateCloudSpring(this.stage.currentCloud, safeDtSec);
+    this.updateCloudSpring(this.stage.targetCloud, safeDtSec);
+    if (this.retiringCloud) {
+      this.updateCloudSpring(this.retiringCloud, safeDtSec);
     }
 
     // Tick mushroom wobble & cooldown
@@ -297,6 +321,8 @@ export class CloudSlingshotEngine {
       this.respawnTimerSec -= safeDtSec;
       if (this.respawnTimerSec <= 0) {
         this.placeHeroOnCurrentCloud();
+        this.triggerDuang(1.32, 0.72, -2.5, 3.0);
+        this.stage.currentCloud.bounceVy = 85;
         this.phase = 'aiming';
         this.slidOffTarget = false;
         this.spawnPuff(this.heroX, this.heroY + 12, '#FFFDF9', 8);
@@ -357,8 +383,7 @@ export class CloudSlingshotEngine {
     if (res.bouncedMushroom && this.stage.mushroom) {
       this.stage.mushroom.cooldownSec = PHYSICS.mushroomCooldownSec;
       this.stage.mushroom.wobbleSec = PHYSICS.mushroomWobbleSec;
-      this.squashX = 0.8;
-      this.squashY = 1.25;
+      this.triggerDuang(0.68, 1.38, 2.8, -3.2);
       this.spawnPuff(
         this.stage.mushroom.x,
         this.stage.mushroom.y - 10,
@@ -412,8 +437,8 @@ export class CloudSlingshotEngine {
         this.heroVx *= PHYSICS.iceImpactDamp;
         this.heroVy = 0;
         this.phase = 'sliding';
-        this.squashX = 1.18;
-        this.squashY = 0.84;
+        this.triggerDuang(1.42, 0.64, -3.4, 4.2);
+        this.stage.targetCloud.bounceVy = 125;
         this.spawnPuff(this.heroX, this.stage.targetCloud.y, '#DDF4FF', 6);
         this.onEvent?.('land');
       } else {
@@ -446,8 +471,8 @@ export class CloudSlingshotEngine {
       this.heroX = this.stage.currentCloud.x;
       this.heroY = this.stage.currentCloud.y - PHYSICS.heroRadius;
       this.heroAngle = 0;
-      this.squashX = 1.2;
-      this.squashY = 0.82;
+      this.triggerDuang(1.42, 0.64, -3.4, 4.2);
+      this.stage.currentCloud.bounceVy = 125;
       this.accumulatorSec = 0;
       this.phase = 'aiming';
       this.heroMood = 'idle';
@@ -525,8 +550,13 @@ export class CloudSlingshotEngine {
     this.heroVy = 0;
     this.heroAngle = 0;
     this.heroY = target.y - PHYSICS.heroRadius;
-    this.squashX = 1.28;
-    this.squashY = 0.76;
+    if (isPerfect) {
+      this.triggerDuang(1.48, 0.58, -4.2, 5.2);
+      target.bounceVy = 165;
+    } else {
+      this.triggerDuang(1.42, 0.64, -3.4, 4.2);
+      target.bounceVy = 125;
+    }
     this.heroMood = 'happy';
     this.happyTimerSec = 0.85;
 
@@ -643,6 +673,30 @@ export class CloudSlingshotEngine {
     }
   }
 
+  private triggerDuang(
+    sx: number,
+    sy: number,
+    vx: number,
+    vy: number,
+  ): void {
+    this.squashX = sx;
+    this.squashY = sy;
+    this.squashVx = vx;
+    this.squashVy = vy;
+  }
+
+  private updateCloudSpring(cloud: CloudIsland, dtSec: number): void {
+    const stiffness = 240;
+    const damping = 13;
+    const acc = -cloud.bounceY * stiffness - cloud.bounceVy * damping;
+    cloud.bounceVy += acc * dtSec;
+    cloud.bounceY += cloud.bounceVy * dtSec;
+    if (Math.abs(cloud.bounceY) < 0.05 && Math.abs(cloud.bounceVy) < 0.5) {
+      cloud.bounceY = 0;
+      cloud.bounceVy = 0;
+    }
+  }
+
   private placeHeroOnCurrentCloud(): void {
     this.heroX = this.stage.currentCloud.x;
     this.heroY = this.stage.currentCloud.y - PHYSICS.heroRadius;
@@ -651,6 +705,8 @@ export class CloudSlingshotEngine {
     this.heroAngle = 0;
     this.squashX = 1;
     this.squashY = 1;
+    this.squashVx = 0;
+    this.squashVy = 0;
     this.heroMood = 'idle';
   }
 
@@ -829,18 +885,23 @@ export class CloudSlingshotEngine {
   }
 
   getHero(): HeroRenderState {
+    const idleBreathe =
+      this.phase === 'aiming' && !this.isAiming
+        ? Math.sin(this.simTimeSec * 3.8) * 0.035
+        : 0;
     return {
       x: this.heroX,
       y: this.heroY,
       vx: this.heroVx,
       vy: this.heroVy,
       radius: PHYSICS.heroRadius,
-      squashX: this.squashX,
-      squashY: this.squashY,
+      squashX: this.squashX + idleBreathe,
+      squashY: this.squashY - idleBreathe,
       angle: this.heroAngle,
       mood: this.heroMood,
       isBlinking: this.blinkTimerSec > 0,
       skin: this.activeSkin,
+      anchorBottom: this.phase !== 'flying',
     };
   }
 

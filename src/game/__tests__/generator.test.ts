@@ -18,6 +18,8 @@ function makeAnchor(index = 0): CloudIsland {
     settlingToRest: false,
     settleTimerSec: 0,
     settleStartY: VIEWPORT.anchorY,
+    bounceY: 0,
+    bounceVy: 0,
   };
 }
 

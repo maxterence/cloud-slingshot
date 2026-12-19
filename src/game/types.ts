@@ -38,6 +38,8 @@ export interface CloudIsland {
   settlingToRest: boolean;
   settleTimerSec: number;
   settleStartY: number;
+  bounceY: number;
+  bounceVy: number;
 }
 
 export interface MushroomBumper {
@@ -120,6 +122,7 @@ export interface HeroRenderState {
   mood: HeroMood;
   isBlinking: boolean;
   skin: SkinId;
+  anchorBottom: boolean;
 }
 
 export interface HudSnapshot {

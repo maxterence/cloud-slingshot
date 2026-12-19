@@ -15,6 +15,7 @@ export interface DrawHeroOptions {
   mood?: HeroMood;
   isBlinking?: boolean;
   locked?: boolean;
+  anchorBottom?: boolean;
 }
 
 function drawRoundedTri(
@@ -101,9 +102,17 @@ export function drawMochiHero(
   const mood = opts.mood ?? 'idle';
 
   ctx.save();
-  ctx.translate(opts.x, opts.y);
-  ctx.rotate(opts.angle ?? 0);
-  ctx.scale(opts.squashX ?? 1, opts.squashY ?? 1);
+  if (opts.anchorBottom) {
+    // Pivot squash & stretch from the hero's bottom touching the cloud cushion
+    ctx.translate(opts.x, opts.y + r);
+    ctx.rotate(opts.angle ?? 0);
+    ctx.scale(opts.squashX ?? 1, opts.squashY ?? 1);
+    ctx.translate(0, -r);
+  } else {
+    ctx.translate(opts.x, opts.y);
+    ctx.rotate(opts.angle ?? 0);
+    ctx.scale(opts.squashX ?? 1, opts.squashY ?? 1);
+  }
 
   if (opts.locked) {
     ctx.fillStyle = '#DFD5CA';

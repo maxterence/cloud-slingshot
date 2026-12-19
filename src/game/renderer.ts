@@ -165,7 +165,7 @@ function drawCloudIsland(
   const outline = isIce ? '#6DA2BD' : '#B9A493';
 
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(x, y + cloud.bounceY);
 
   // Soft floating shadow underneath
   ctx.fillStyle = 'rgba(130, 110, 100, 0.12)';
@@ -488,8 +488,25 @@ export function renderSlingshotFrame(
 
   // Hero (hidden while respawning)
   if (hud.phase !== 'respawning') {
-    const drawX = aim.isAiming && aim.canLaunch ? hero.x - aim.pull.x * 0.14 : hero.x;
-    const drawY = aim.isAiming && aim.canLaunch ? hero.y - aim.pull.y * 0.14 : hero.y;
+    const power = aim.isAiming
+      ? Math.hypot(aim.pull.x, aim.pull.y) / PHYSICS.maxPull
+      : 0;
+    const quiverX =
+      aim.isAiming && power > 0.72
+        ? Math.sin(view.timeMs * 0.065) * 1.4
+        : 0;
+    const cloudOffsetY =
+      hud.phase === 'aiming' || hud.phase === 'gliding'
+        ? stage.currentCloud.bounceY
+        : hud.phase === 'sliding'
+          ? stage.targetCloud.bounceY
+          : 0;
+    const drawX =
+      (aim.isAiming && aim.canLaunch ? hero.x - aim.pull.x * 0.14 : hero.x) +
+      quiverX;
+    const drawY =
+      (aim.isAiming && aim.canLaunch ? hero.y - aim.pull.y * 0.14 : hero.y) +
+      cloudOffsetY;
     drawMochiHero(ctx, {
       skin: hero.skin,
       x: drawX,
@@ -500,6 +517,7 @@ export function renderSlingshotFrame(
       angle: hero.angle,
       mood: hero.mood,
       isBlinking: hero.isBlinking,
+      anchorBottom: hero.anchorBottom,
     });
   }
 

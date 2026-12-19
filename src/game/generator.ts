@@ -128,6 +128,8 @@ export function generateNextStage(
       settlingToRest: false,
       settleTimerSec: 0,
       settleStartY: restY,
+      bounceY: 0,
+      bounceVy: 0,
     };
 
     const testWind = attempt > 12 ? 0 : windAccel;
@@ -155,6 +157,8 @@ export function generateNextStage(
       settlingToRest: false,
       settleTimerSec: 0,
       settleStartY: restY,
+      bounceY: 0,
+      bounceVy: 0,
     };
     chosenWind = 0;
   }

@@ -23,6 +23,8 @@ function makeCloud(overrides: Partial<CloudIsland> = {}): CloudIsland {
     settlingToRest: false,
     settleTimerSec: 0,
     settleStartY: 380,
+    bounceY: 0,
+    bounceVy: 0,
     ...overrides,
   };
 }
