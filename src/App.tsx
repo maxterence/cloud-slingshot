@@ -478,7 +478,7 @@ export function App() {
                 </div>
                 <div className="stat-box">
                   <div className="stat-val">{hud.score.toLocaleString()}</div>
-                  <div className="stat-lbl">本局分数</div>
+                  <div className="stat-lbl">本局 / 最佳 {hud.bestScore}</div>
                 </div>
                 <div className="stat-box">
                   <div className="stat-val">+{hud.runStars}</div>

@@ -163,6 +163,49 @@ describe('CloudSlingshotEngine', () => {
     expect(engine.getHudSnapshot().cloudCount).toBe(0);
   });
 
+  it('catches short gentle horizontal pulls on currentCloud and re-centers heroX', () => {
+    const engine = new CloudSlingshotEngine({ rng: () => 0.15 });
+    const startX = engine.getHero().x;
+    engine.beginAim(200, 300);
+    engine.updateAim(176, 306); // pull = (+24, -6), gentle low horizontal hop
+    expect(engine.releaseAim()).toBe(true);
+    advance(engine, 1.0);
+
+    const hud = engine.getHudSnapshot();
+    expect(hud.phase).toBe('aiming');
+    expect(hud.hearts).toBe(3);
+    expect(engine.getHero().x).toBeCloseTo(startX, 3);
+  });
+
+  it('commits a collected star only upon landing on the target cloud', () => {
+    const engine = new CloudSlingshotEngine({ rng: () => 0.15 });
+    const stage = engine.getStage();
+    const hero = engine.getHero();
+    const star = stage.star!;
+
+    // Place star right at target center so hero definitely grabs it AND lands Perfect
+    star.x = stage.targetCloud.x;
+    star.y = stage.targetCloud.restY - PHYSICS.heroRadius - 20;
+
+    const pull = solvePullFor(
+      hero.x,
+      hero.y,
+      stage.targetCloud.x,
+      stage.targetCloud.restY - PHYSICS.heroRadius,
+      0.92,
+    );
+    engine.beginAim(200, 300);
+    engine.updateAim(200 + pull.dx, 300 + pull.dy);
+    engine.releaseAim();
+    advance(engine, 1.6);
+
+    const hud = engine.getHudSnapshot();
+    expect(hud.cloudCount).toBe(1);
+    expect(hud.runStars).toBe(1);
+    expect(hud.totalStars).toBe(1);
+    expect(hud.score).toBe(SCORING.perfectBaseScore + SCORING.starBonusScore);
+  });
+
   it('triggers gameover after losing all 3 hearts and protects locked skins', () => {
     const engine = new CloudSlingshotEngine({ rng: () => 0.15 });
     expect(engine.selectSkin('bunny')).toBe(false);

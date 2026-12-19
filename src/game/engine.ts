@@ -87,7 +87,8 @@ export class CloudSlingshotEngine {
 
   private accumulatorSec = 0;
   private simTimeSec = 0;
-  private flightTimeSec = 0;
+  private launchedUpward = false;
+  private slidOffTarget = false;
   private respawnTimerSec = 0;
   private nextBlinkSec = 2.0;
   private blinkTimerSec = 0;
@@ -243,7 +244,9 @@ export class CloudSlingshotEngine {
     this.squashY = 1.22;
     this.hasLaunchedOnce = true;
     this.trailTimerSec = 0;
-    this.flightTimeSec = 0;
+    this.accumulatorSec = 0;
+    this.launchedUpward = vel.y < -15;
+    this.slidOffTarget = false;
 
     this.spawnPuff(
       this.stage.currentCloud.x,
@@ -290,10 +293,12 @@ export class CloudSlingshotEngine {
     }
 
     if (this.phase === 'respawning') {
+      this.updateDriftingCloud(this.stage.targetCloud, safeDtSec);
       this.respawnTimerSec -= safeDtSec;
       if (this.respawnTimerSec <= 0) {
         this.placeHeroOnCurrentCloud();
         this.phase = 'aiming';
+        this.slidOffTarget = false;
         this.spawnPuff(this.heroX, this.heroY + 12, '#FFFDF9', 8);
       }
       return;
@@ -301,6 +306,7 @@ export class CloudSlingshotEngine {
 
     if (this.phase === 'gliding') {
       this.updateCameraGlide(safeDtSec);
+      this.updateDriftingCloud(this.stage.targetCloud, safeDtSec);
       this.updateSettlingCloud(this.stage.currentCloud, safeDtSec);
       return;
     }
@@ -331,7 +337,6 @@ export class CloudSlingshotEngine {
 
   private substepFlying(): void {
     const dt = PHYSICS.dtSec;
-    this.flightTimeSec += dt;
     const prevTargetY = this.stage.targetCloud.y;
     this.updateDriftingCloud(this.stage.targetCloud, dt);
     const nextTargetY = this.stage.targetCloud.y;
@@ -385,13 +390,14 @@ export class CloudSlingshotEngine {
       if (dist <= PHYSICS.heroRadius + star.radius + 4) {
         star.collected = true;
         this.spawnBurst(star.x, star.y, '#FFD766', 10, 'star');
-        this.spawnText(star.x, star.y - 12, '★ +15', '#E0921B', 0.95);
+        this.spawnText(star.x, star.y - 12, '★!', '#E0921B', 0.95);
         this.onEvent?.('star');
       }
     }
 
-    // Swept landing on target cloud
+    // Swept landing on target cloud (skipped if hero already slid off its icy edge)
     if (
+      !this.slidOffTarget &&
       checkCloudLanding(
         prevPos,
         { x: this.heroX, y: this.heroY },
@@ -416,9 +422,10 @@ export class CloudSlingshotEngine {
       return;
     }
 
-    // Harmless return landing back on current cloud (only after clearing launch for >0.18s)
+    // Harmless return landing back on current cloud for upward/gentle launches
     if (
-      this.flightTimeSec > 0.18 &&
+      this.launchedUpward &&
+      !this.slidOffTarget &&
       this.heroVy > 0 &&
       checkCloudLanding(
         prevPos,
@@ -429,13 +436,19 @@ export class CloudSlingshotEngine {
         this.stage.currentCloud.y,
       )
     ) {
+      // Revert any un-committed star so returning to start cloud never hides it invisibly
+      if (this.stage.star && !this.stage.star.committed) {
+        this.stage.star.collected = false;
+      }
       this.perfectStreak = 0;
       this.heroVx = 0;
       this.heroVy = 0;
+      this.heroX = this.stage.currentCloud.x;
       this.heroY = this.stage.currentCloud.y - PHYSICS.heroRadius;
       this.heroAngle = 0;
       this.squashX = 1.2;
       this.squashY = 0.82;
+      this.accumulatorSec = 0;
       this.phase = 'aiming';
       this.heroMood = 'idle';
       this.onEvent?.('land');
@@ -486,9 +499,10 @@ export class CloudSlingshotEngine {
       });
     }
 
-    // Slid off the icy edge → resume falling!
+    // Slid off the icy edge → resume falling and prevent headwind from catching back onto the cloud!
     const span = target.halfWidth + PHYSICS.cloudEdgeLip;
     if (Math.abs(this.heroX - target.x) > span) {
+      this.slidOffTarget = true;
       this.phase = 'flying';
       this.heroVy = 15;
       this.heroMood = 'falling';
@@ -564,6 +578,7 @@ export class CloudSlingshotEngine {
       this.runStars += 1;
       this.totalStars += 1;
       this.score += SCORING.starBonusScore;
+      this.spawnText(this.heroX, this.heroY - 64, '★ +15', '#E0921B', 0.96);
       const newUnlockedCount = getUnlockedSkins(this.totalStars).length;
       if (newUnlockedCount > prevUnlockedCount) {
         const newest = SKINS[newUnlockedCount - 1];
@@ -603,6 +618,7 @@ export class CloudSlingshotEngine {
     this.glideTargetCamX = target.x - VIEWPORT.anchorX;
     this.glideTargetCamY = target.restY - VIEWPORT.anchorY;
     this.glideTimerSec = 0;
+    this.accumulatorSec = 0;
     this.phase = 'gliding';
   }
 
@@ -614,6 +630,8 @@ export class CloudSlingshotEngine {
     this.perfectStreak = 0;
     this.hearts = Math.max(0, this.hearts - 1);
     this.trail = [];
+    this.accumulatorSec = 0;
+    this.slidOffTarget = false;
 
     if (this.hearts <= 0) {
       this.phase = 'gameover';

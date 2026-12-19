@@ -59,7 +59,7 @@ describe('slingshot physics', () => {
     expect(lastDot.y).toBeCloseTo(state.y, 3);
   });
 
-  it('includes mushroom bounces inside both live step and preview dots', () => {
+  it('matches live stepProjectile exactly across a mushroom bounce', () => {
     const start = { x: 100, y: 300 };
     const launch = { x: 200, y: 0 };
     const mushroom: MushroomBumper = {
@@ -73,11 +73,26 @@ describe('slingshot physics', () => {
 
     const withBounce = computePreviewDots(start, launch, 0, mushroom);
     const noBounce = computePreviewDots(start, launch, 0, null);
-
-    // Last dot should be noticeably higher after bouncing off the mushroom
     expect(withBounce[withBounce.length - 1].y).toBeLessThan(
       noBounce[noBounce.length - 1].y - 30,
     );
+
+    // Verify exact parity with live stepping
+    const liveMushroom: MushroomBumper = { ...mushroom, cooldownSec: 0 };
+    let state = { x: start.x, y: start.y, vx: launch.x, vy: launch.y };
+    const totalSteps = Math.round(PHYSICS.previewDurationSec / PHYSICS.dtSec);
+    for (let i = 0; i < totalSteps; i += 1) {
+      if (liveMushroom.cooldownSec > 0) {
+        liveMushroom.cooldownSec = Math.max(0, liveMushroom.cooldownSec - PHYSICS.dtSec);
+      }
+      const res = stepProjectile(state, PHYSICS.dtSec, 0, liveMushroom);
+      state = res.state;
+      if (res.bouncedMushroom) {
+        liveMushroom.cooldownSec = PHYSICS.mushroomCooldownSec;
+      }
+    }
+    expect(withBounce[withBounce.length - 1].x).toBeCloseTo(state.x, 3);
+    expect(withBounce[withBounce.length - 1].y).toBeCloseTo(state.y, 3);
   });
 
   it('detects swept top-surface landing including moving cloud surface and coyote lip', () => {

@@ -78,10 +78,12 @@ function drawSkyBackground(
       ctx.fill();
     });
     ctx.restore();
-  } else {
-    // Soft dreamy pastel sun glow
+  }
+
+  // Soft dreamy pastel sun glow (smoothly fades out as stars fade in)
+  if (starWeight < 0.98) {
     ctx.save();
-    ctx.globalAlpha = 0.35 * (1 - starWeight);
+    ctx.globalAlpha = 0.36 * (1 - starWeight);
     const sunGrad = ctx.createRadialGradient(width - 70, 128, 6, width - 70, 128, 72);
     sunGrad.addColorStop(0, '#FFFFFF');
     sunGrad.addColorStop(1, 'rgba(255,255,255,0)');
@@ -92,9 +94,9 @@ function drawSkyBackground(
     ctx.restore();
   }
 
-  // Slow parallax distant cloud silhouettes
+  // Slow parallax distant cloud silhouettes (single clean union path, no double-opacity seam)
   ctx.save();
-  ctx.fillStyle = `rgba(255, 255, 255, ${(0.42 - starWeight * 0.18).toFixed(2)})`;
+  ctx.fillStyle = `rgba(255, 255, 255, ${(0.46 - starWeight * 0.18).toFixed(2)})`;
   const bgClouds = [
     { baseX: 70, y: 185, s: 1.0 },
     { baseX: 255, y: 145, s: 0.78 },
@@ -108,10 +110,14 @@ function drawSkyBackground(
     ctx.translate(wrappedX, bc.y);
     ctx.scale(bc.s, bc.s);
     ctx.beginPath();
-    ctx.arc(-22, 6, 18, 0, Math.PI * 2);
-    ctx.arc(0, -4, 24, 0, Math.PI * 2);
-    ctx.arc(24, 6, 17, 0, Math.PI * 2);
-    ctx.fillRect(-26, 4, 52, 20);
+    ctx.moveTo(-36, 18);
+    ctx.quadraticCurveTo(-48, 18, -44, 4);
+    ctx.quadraticCurveTo(-38, -8, -22, -6);
+    ctx.quadraticCurveTo(-14, -26, 4, -22);
+    ctx.quadraticCurveTo(22, -20, 22, -2);
+    ctx.quadraticCurveTo(38, -4, 40, 8);
+    ctx.quadraticCurveTo(42, 18, 28, 18);
+    ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
@@ -214,18 +220,26 @@ function drawCloudIsland(
   ctx.roundRect(-halfWidth * 0.78, -1, halfWidth * 1.56, 5, 3);
   ctx.fill();
 
-  // Ice snowflakes accent
+  // Crisp vector snowflake accent for ice clouds
   if (isIce) {
+    ctx.strokeStyle = '#6DA2BD';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 3; i += 1) {
+      const a = (Math.PI * i) / 3;
+      const sx = Math.cos(a) * 4.2;
+      const sy = Math.sin(a) * 4.2;
+      ctx.moveTo(-sx, 8 - sy);
+      ctx.lineTo(sx, 8 + sy);
+    }
+    ctx.stroke();
     ctx.fillStyle = '#89C8E4';
-    for (const sx of [-halfWidth * 0.5, halfWidth * 0.5]) {
+    for (const dx of [-halfWidth * 0.52, halfWidth * 0.52]) {
       ctx.beginPath();
-      ctx.arc(sx, 11, 2.2, 0, Math.PI * 2);
+      ctx.arc(dx, 8, 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#D6F3FF';
-    ctx.font = '700 10px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('❄', 0, 15);
   }
 
   // Cozy Center Nest Zone on target cloud for Perfect!
@@ -433,20 +447,28 @@ export function renderSlingshotFrame(
   // Elastic pull-back sling indicator + exact preview dots
   if (aim.isAiming && aim.canLaunch && hud.phase === 'aiming') {
     const dots = engine.getPreviewDots();
-    // Subtle pull handle ribbon behind hero
+    const pullEndX = hero.x - aim.pull.x * 0.56;
+    const pullEndY = hero.y - aim.pull.y * 0.56;
+
+    // Dual warm pastel elastic bands anchored around the cloud center
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 168, 128, 0.72)';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(242, 142, 89, 0.85)';
+    ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(hero.x, hero.y);
-    ctx.lineTo(hero.x - aim.pull.x * 0.38, hero.y - aim.pull.y * 0.38);
+    ctx.moveTo(hero.x - 14, hero.y + 8);
+    ctx.lineTo(pullEndX, pullEndY);
+    ctx.moveTo(hero.x + 14, hero.y + 8);
+    ctx.lineTo(pullEndX, pullEndY);
     ctx.stroke();
 
-    ctx.fillStyle = '#FFAE88';
+    ctx.fillStyle = '#FF9C6B';
+    ctx.strokeStyle = '#6D5240';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(hero.x - aim.pull.x * 0.38, hero.y - aim.pull.y * 0.38, 5, 0, Math.PI * 2);
+    ctx.arc(pullEndX, pullEndY, 5.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
     ctx.restore();
 
     dots.forEach((dot, i) => {
@@ -508,19 +530,27 @@ export function renderSlingshotFrame(
 
   ctx.restore();
 
-  // First-jump hint
+  // High-contrast cozy pill for first-jump hint
   if (!hud.hasLaunchedOnce && hud.phase === 'aiming' && !aim.isAiming) {
-    const pulse = 0.65 + 0.3 * Math.sin(view.timeMs * 0.004);
+    const pulse = 0.85 + 0.15 * Math.sin(view.timeMs * 0.004);
+    const text = '按住任意位置向后拉，松手弹射！';
     ctx.save();
     ctx.globalAlpha = pulse;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.strokeStyle = 'rgba(95, 67, 49, 0.55)';
-    ctx.lineWidth = 4;
-    ctx.font = '700 14px "Fredoka", "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.font = '700 13px "Fredoka", "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
-    const text = '按住任意位置向后拉，松手弹射！';
-    ctx.strokeText(text, width / 2, height - 74);
-    ctx.fillText(text, width / 2, height - 74);
+    ctx.textBaseline = 'middle';
+    const pillW = ctx.measureText(text).width + 28;
+    const pillX = (width - pillW) / 2;
+    const pillY = height - 80;
+    ctx.fillStyle = 'rgba(255, 253, 249, 0.92)';
+    ctx.strokeStyle = 'rgba(218, 190, 162, 0.9)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY - 15, pillW, 30, 15);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#6D5240';
+    ctx.fillText(text, width / 2, pillY + 0.5);
     ctx.restore();
   }
 }

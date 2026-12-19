@@ -50,21 +50,22 @@ body,
 
 .game-stage {
   position: relative;
-  width: 100%;
-  max-width: 420px;
-  height: 100dvh;
+  width: min(100%, 420px, calc(100% * 0.6));
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 360 / 600;
   overflow: hidden;
   background: #cff3ee;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  box-shadow: 0 12px 36px rgba(86, 102, 118, 0.14);
 }
 
-@media (min-width: 480px) and (min-height: 700px) {
+@media (min-width: 480px) and (min-height: 680px) {
   .game-stage {
-    height: min(92dvh, 720px);
-    aspect-ratio: 360 / 600;
+    height: min(92%, 720px);
     width: auto;
     border-radius: 30px;
     border: 3px solid rgba(255, 255, 255, 0.92);
